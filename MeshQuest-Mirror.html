@@ -70,6 +70,7 @@
   <header>
     <span class="dot" id="dot"></span>
     <h1 id="title">MESHQUEST MIRROR</h1>
+    <button class="pill" id="fsBtn" aria-label="Full screen">Full screen</button>
     <button class="pill" id="connectBtn">Connect</button>
   </header>
 
@@ -99,7 +100,6 @@
 
   <div class="tools">
     <button class="pill" id="shotBtn">Save screenshot</button>
-    <button class="pill" id="fullBtn">Full screen</button>
     <span class="pill">Colour <span class="swatches" id="swatches"></span></span>
   </div>
 
@@ -190,8 +190,8 @@ async function connect() {
 async function attach() {
   setState("Connecting to " + (device.name || "node") + "…", "busy");
   const server = await device.gatt.connect();
-  const svc = await server.getPrimaryService(SVC).catch(() => {
-    throw new Error("this node has no screen mirror. Flash the MeshQuest firmware with the mirror built in.");
+  const svc = await server.getPrimaryService(SVC).catch(e => {
+    throw new Error("the screen mirror wasn't found (" + (e && e.message ? e.message : e) + "). If the node has the mirror firmware, the phone may remember its old Bluetooth layout: in Android Bluetooth settings, tap the gear next to the node, Forget / Unpair, then connect again and enter the PIN.");
   });
   const frameChar = await svc.getCharacteristic(FRAME);
   keyChar = await svc.getCharacteristic(KEYS);
@@ -284,12 +284,15 @@ $("shotBtn").onclick = () => {
   a.download = "meshquest-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png";
   a.href = big.toDataURL("image/png"); a.click();
 };
-$("fullBtn").onclick = async () => {
+$("fsBtn").onclick = async () => {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
+    if (document.fullscreenElement) { try { screen.orientation.unlock(); } catch (e) {} await document.exitFullscreen(); }
     else { await document.documentElement.requestFullscreen(); try { await screen.orientation.lock("landscape"); } catch (e) {} }
   } catch (e) {}
 };
+document.addEventListener("fullscreenchange", () => {
+  $("fsBtn").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
 
 function pickColour(name) {
   const hex = COLOURS[name];
